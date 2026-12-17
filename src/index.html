@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Dawnrail · Time zone meeting planner</title>
+<meta name="description" content="Find overlapping working hours across cities, compare local clocks and save a calendar file, all offline.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23112a2a'/%3E%3Cpath d='M5 18a11 11 0 0 1 22 0' fill='%23ffa954'/%3E%3Cpath stroke='%23fff5da' stroke-width='2' d='M5 21h22m-17 4h12'/%3E%3C/svg%3E">
+<style>/* STYLE */</style>
+</head>
+<body>
+<header>
+  <div class="container mast">
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fa833f" d="M5 23a15 15 0 1 1 30 0"/><path fill="none" stroke="#113a38" stroke-width="3" stroke-linecap="round" d="M3 23h34M7 29h26M14 35h12"/><path d="M14 18a7 7 0 0 1 7-5" fill="none" stroke="#ffefe0" stroke-width="2.5" stroke-linecap="round"/></svg>Dawnrail</div>
+    <span class="descriptor">Time zone planner</span>
+    <nav aria-label="Planner settings">
+      <div class="switch" role="group" aria-label="Clock format">
+        <button id="h24" aria-pressed="true">24h</button><button id="h12" aria-pressed="false">12h</button>
+      </div>
+      <button id="files" class="quiet" aria-label="Plan files" title="Save, load or reset a plan"><span data-icon="folder"></span><span class="wide-label">Plan files</span></button>
+      <button id="help" class="quiet" aria-label="How to use Dawnrail" title="How to use Dawnrail"><span data-icon="help"></span></button>
+    </nav>
+  </div>
+</header>
+<main class="container">
+  <noscript>This planner needs JavaScript enabled in your local browser. It does not connect to a server.</noscript>
+  <section class="intro" aria-label="Meeting details">
+    <div class="identity">
+      <h1><button id="rename"><span id="eventTitle">Team handoff</span><span data-icon="pencil"></span></button></h1>
+      <p>Drag the marker to compare local times.</p>
+    </div>
+    <div class="when">
+      <div class="control date-control">
+        <label id="dateLabel" for="date">Host date</label>
+        <div class="datebox">
+          <button id="prev" aria-label="Previous day" title="Previous day"><span data-icon="back"></span></button>
+          <div class="picker"><span id="displayDate"></span><input type="date" id="date" min="2020-01-01" max="2099-12-31" required></div>
+          <button id="next" aria-label="Next day" title="Next day"><span data-icon="next"></span></button>
+        </div>
+      </div>
+      <div class="control time-control"><label for="hostTime" id="hostClock">Host time</label><select id="hostTime"></select></div>
+      <div class="control length-control"><label for="length">Duration</label><select id="length"></select></div>
+    </div>
+  </section>
+  <section class="panel" id="panel" aria-label="Synchronized time zones">
+    <div class="board">
+      <div class="ruler">
+        <div class="tag" id="count"></div>
+        <div class="axis" id="axis" role="slider" tabindex="0" aria-label="Meeting start in host time" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="95" aria-valuenow="0">
+          <div id="ticks"></div>
+          <span class="knob" id="knob"></span>
+        </div>
+        <div class="tag right-tag">Local time</div>
+      </div>
+      <div id="places"></div>
+      <div class="tools">
+        <button id="add" class="add"><span data-icon="plus"></span>Add location</button>
+        <div class="legend"><span class="hours-key"></span>Working hours<span class="slot-key"></span>Meeting</div>
+        <button id="best" class="find"><span data-icon="center"></span>Find best time</button>
+      </div>
+    </div>
+    <div class="decision">
+      <div class="result"><span id="badge"></span><div class="result-text"><h2 id="verdict"></h2><p id="explain"></p></div></div>
+      <div class="actions">
+        <button id="copy" class="secondary"><span data-icon="copy"></span>Copy times</button>
+        <button id="save" class="primary"><span data-icon="calendar"></span>Save .ics</button>
+      </div>
+    </div>
+    <div id="warnings" hidden></div>
+  </section>
+  <p id="live" role="status" aria-atomic="true" class="sr"></p>
+  <section class="week" aria-labelledby="weekTitle">
+    <div class="weekhead"><h2 id="weekTitle">The next seven days</h2><span id="weekHint"></span></div>
+    <div id="days"></div>
+    <p class="footnote" id="weekNote">Select a date to jump to its best time. Sky colors show clock hours, not actual daylight.</p>
+  </section>
+  <footer><span>Dawnrail · 1.0</span><span>Offline · No account · No automatic saves</span></footer>
+</main>
+<dialog id="edit" aria-labelledby="editHeading">
+  <form id="placeForm" novalidate>
+    <div class="dialogtitle"><h2 id="editHeading">Edit location</h2><button type="button" data-close aria-label="Close location editor"></button></div>
+    <label for="filter">Find a city or time zone</label>
+    <input id="filter" placeholder="Try Tokyo or Europe/Kyiv" autocomplete="off" maxlength="70">
+    <label for="zone" class="field-label">Time zone</label>
+    <select id="zone" required></select>
+    <label for="city" class="field-label">Display name</label>
+    <input id="city" required maxlength="32" autocomplete="off">
+    <div class="two">
+      <div><label for="opens">Available from</label><select id="opens"></select></div>
+      <div><label for="closes">Until</label><select id="closes"></select></div>
+    </div>
+    <p id="hoursHint" class="small"></p>
+    <fieldset><legend>Days the shift starts</legend><div id="weekday" class="weekday"></div></fieldset>
+    <label class="check"><input type="checkbox" id="host">Use this location for dates and start times</label>
+    <p class="error" id="placeError" role="alert"></p>
+    <div class="dialogactions"><button type="button" class="remove" id="remove">Remove</button>
+      <button class="primary" type="submit" id="commitCity">Apply</button></div>
+  </form>
+</dialog>
+<dialog id="nameBox" aria-labelledby="nameHeading">
+  <form id="nameForm">
+    <div class="dialogtitle"><h2 id="nameHeading">Meeting title</h2><button type="button" data-close aria-label="Close title editor"></button></div>
+    <label for="titleInput">Shown in copied times and your calendar file</label>
+    <input id="titleInput" maxlength="80" required autocomplete="off">
+    <p class="error" id="nameError" role="alert"></p>
+    <div class="dialogactions"><button class="primary" type="submit">Save title</button></div>
+  </form>
+</dialog>
+<dialog id="planBox" aria-labelledby="planHeading">
+  <div class="dialogtitle"><h2 id="planHeading">Plan files</h2><button data-close aria-label="Close plan files"></button></div>
+  <p>Save the team, working hours, title and selected time to a local JSON file. Opening a file replaces the current plan.</p>
+  <div class="fileactions">
+    <button class="primary" id="savePlan"><span data-icon="down"></span>Save plan</button>
+    <button class="secondary" id="loadPlan"><span data-icon="folder"></span>Open plan</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+  <p class="small">Plan files are plain text. Avoid sensitive meeting titles and names.</p>
+  <p class="error" id="fileError" role="alert"></p>
+  <button class="text-link" id="demo">Restore example plan</button>
+</dialog>
+<dialog id="tips" aria-labelledby="tipsHeading">
+  <div class="dialogtitle"><h2 id="tipsHeading">Using Dawnrail</h2><button data-close aria-label="Close guide"></button></div>
+  <h3>Start with your team</h3><p>Click a location to edit its name, time zone and available days. The first row is the host. Changing hosts keeps the same instant. A shift ending after midnight belongs to its starting day; identical times mean 24 hours.</p>
+  <h3>Read the rails</h3><p>Each skyline is one local clock. Mint bars show working hours; orange marks the meeting. Colors are illustrative, not solar data. Drag any skyline or focus the ruler and use the arrow keys. Page Up and Down jump one hour.</p>
+  <h3>Find a fit</h3><p>Starts are 15 minutes apart. Best time minimizes total minutes outside working hours, then the largest individual overrun. Ties favor space from shift edges (up to two hours), then earlier starts. Overlap ignores holidays, bookings and whether a time has passed.</p>
+  <h3>Share the result</h3><p>Copy the local times or save a one-off .ics event in UTC. No invites are sent. The calendar file includes the meeting title and location labels. Your browser supplies time zone rules. Verify distant dates if a region changes its clocks.</p>
+  <button data-close class="primary">Got it</button>
+</dialog>
+<dialog id="manual" aria-labelledby="manualHeading">
+  <div class="dialogtitle"><h2 id="manualHeading">Copy meeting times</h2><button data-close aria-label="Close copied times"></button></div>
+  <label for="textOutput">Clipboard unavailable. Select and copy this text.</label>
+  <textarea id="textOutput" rows="9" readonly></textarea>
+  <button class="primary" data-close>Done</button>
+</dialog>
+<div role="status" aria-atomic="true" id="toast" hidden></div>
+<script>/* CLOCK */</script>
+<script>/* SKY */</script>
+<script>/* APP */</script>
+</body>
+</html>
+

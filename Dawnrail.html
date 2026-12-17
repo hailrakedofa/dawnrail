@@ -1,0 +1,1143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>Dawnrail · Time zone meeting planner</title>
+<meta name="description" content="Find overlapping working hours across cities, compare local clocks and save a calendar file, all offline.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23112a2a'/%3E%3Cpath d='M5 18a11 11 0 0 1 22 0' fill='%23ffa954'/%3E%3Cpath stroke='%23fff5da' stroke-width='2' d='M5 21h22m-17 4h12'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f6f5ef; --muted: #526660; --edge: #d4d9cf; --ink: #122f2d;
+  --green: #155c4b; --mint: #baf5d2; --orange: #ffad55; --night:#102630;
+  --serif: Georgia, 'Times New Roman', serif;
+  --gutter: clamp(16px,5vw,76px);
+  --left: 210px; --right: 175px; --gap: 22px;
+  --ui: 15px;
+  font: var(--ui)/1.45 'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif;
+  color:var(--ink); background:var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+* {box-sizing:border-box}
+html {min-width: 290px}
+body,h1,h2,h3,p,fieldset {margin:0}
+button,select,input,textarea {font: inherit; color: inherit; font-variant-numeric: tabular-nums}
+button,select,input[type=date],input[type=checkbox] {cursor:pointer}
+button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  border:1px solid transparent; border-radius:10px; background:transparent;
+  padding:10px 16px; min-height:43px; font-weight:600;
+  transition:background .16s,color .16s,border-color .16s;
+}
+button:disabled {opacity:.55;cursor:not-allowed}
+button svg {width:18px;height:18px;flex:none;display:block}
+button span[data-icon] {display:inline-flex}
+button:focus-visible, [tabindex]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .picker:focus-within {
+  outline:3px solid #027b9a; outline-offset:3px;
+}
+.board :focus-visible {outline-color:#ffcb8a}
+.sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden] { display:none !important }
+.container {width:min(1170px,100% - var(--gutter)*2);margin:0 auto}
+header {border-bottom:1px solid var(--edge)}
+.mast,.brand,nav,.switch,.when,.datebox,.intro,.tools,.legend,.decision,.actions,.result,.weekhead,footer,.dialogtitle,.dialogactions,.fileactions,.check {display:flex;align-items:center}
+.mast {min-height:80px}
+.brand {font:bold 30px/1 var(--serif);gap:10px;letter-spacing:-1.6px}
+.brand svg {height:36px;width:36px}
+.descriptor {margin-left:22px;border-left:1px solid #bec9c0;padding:2px 0 2px 22px;font-size:14px;color:var(--muted)}
+nav {margin-left:auto;gap:12px}
+.switch {border-radius:10px;background:#e9ebe4;padding:3px;gap:2px}
+.switch button {min-height:32px;padding:4px 12px;font-size:13px;font-weight:600;border-radius:7px;color:#50635e}
+.switch button[aria-pressed=true] {background:white;color:var(--ink);box-shadow:0 1px 3px #18353018}
+.quiet {padding:8px;font-size:14px}
+.quiet:not(:disabled):hover,.datebox button:not(:disabled):hover,.secondary:not(:disabled):hover {background:#e8ebe5}
+#help {width:40px}
+#help svg {width:21px;height:21px}
+.intro {justify-content:space-between;align-items:center;gap:24px;padding:34px 0 24px}
+.identity {min-width:0}
+.identity p {font-size:15px;color:var(--muted);margin-top:8px}
+h1 {font:normal clamp(35px,3.45vw,52px)/1.02 var(--serif);letter-spacing:-.05em}
+h1 button {
+  padding:0;text-align:left;font:inherit;letter-spacing:inherit;justify-content:start;
+  align-items:baseline;gap:12px;border:0;max-width:100%;min-height:auto;border-radius:4px
+}
+#eventTitle {overflow-wrap:anywhere}
+#rename span[data-icon] {color:#627771;align-self:center}
+#rename:hover span[data-icon] {color:var(--ink)}
+.when {gap:12px;align-items:stretch;flex-shrink:0}
+.control {min-width:0}
+.control label,.tag,.dialogtitle+label,.field-label,.two label,legend {display:block;font-weight:600;font-size:13px;margin-bottom:7px}
+.control label {color:var(--muted)}
+input,select,textarea,.datebox {
+  min-height:44px;max-width:100%;border:1px solid var(--edge);border-radius:10px;
+  background:#fffefa;font-size:15px;padding:10px 12px;
+}
+select {padding-right:8px;font-weight:600}
+.control select {width:100%}
+.time-control {min-width:115px}
+.length-control {min-width:103px}
+.datebox {padding:0;gap:2px}
+.datebox button {padding:8px;min-height:42px;width:36px}
+.picker {position:relative;min-width:118px;text-align:center;font-size:14px;font-weight:600;cursor:pointer;border-radius:3px}
+.picker input {opacity:0;position:absolute;inset:0;width:100%;height:100%;min-height:0;padding:0}
+.picker:has(:focus-visible) #displayDate {visibility:hidden}
+.picker input:focus-visible {opacity:1;background:#fffefa;outline:none}
+.picker input::-webkit-calendar-picker-indicator {position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.panel {border-radius:22px;box-shadow:0 6px 13px #10251e09,0 1px 2px #10251e09;background:#fffefa}
+.board {
+  color:white;background:var(--night);border-radius:22px 22px 0 0;
+  padding:18px 28px 0;--pos:60%;--span:3%;--knob:60%;--safe:39px;
+}
+.ruler,.place {display:grid;grid-template-columns:var(--left) minmax(0,1fr) var(--right);gap:var(--gap);align-items:center}
+.ruler {min-height:43px}
+.tag {color:#b1c6ca;text-transform:uppercase;letter-spacing:.12em;font-size:11px;line-height:1.2;margin:0}
+.right-tag {text-align:right}
+.axis,.track {position:relative;cursor:ew-resize;user-select:none;touch-action:pan-y;min-width:0}
+.axis {height:42px;display:flex;align-items:center;border-radius:4px;z-index:3}
+#ticks {position:relative;width:100%;height:100%}
+#ticks span {position:absolute;top:11px;transform:translateX(-50%);color:#b7c8c9;font-size:12px}
+#ticks span:after {content:"";display:block;margin:6px auto 0;width:1px;height:6px;background:#7b9197}
+.knob {
+  position:absolute;top:3px;left:var(--knob);transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  padding:6px 10px;background:var(--orange);color:#422509;border-radius:9px;
+  font-size:13px;line-height:1.3;font-weight:700;white-space:nowrap;box-shadow:0 0 0 5px var(--night);
+}
+.knob::before {content:"";width:5px;height:11px;border:solid #603802;border-width:0 1.5px;opacity:.75}
+.place {position:relative;min-height:105px}
+.city {
+  min-width:0;display:block;width:100%;color:white;padding:9px 6px;
+  text-align:left;margin-left:-6px;border-radius:8px;
+}
+.city:hover,.find:hover,.add:not(:disabled):hover {background:#ffffff15}
+.cityname {display:flex;align-items:center;gap:7px;min-width:0}
+.cityname strong {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;font-weight:600;font-size:19px;letter-spacing:-.035em}
+.cityname .host {font-size:10px;background:#345158;padding:3px 6px;border-radius:5px;font-weight:600;color:#e4f2f4}
+.cityname svg {width:13px;height:13px;margin-left:2px;color:#b6c7c9}
+.cityinfo {font-size:12px;color:#b8c9cb;font-weight:400;display:block;margin-top:4px}
+.track {height:82px;isolation:isolate}
+.sky {display:block;width:100%;height:100%;border-radius:9px 9px 2px 2px}
+.strip {
+  position:absolute;left:var(--pos);width:var(--span);inset-block:-12px;
+  pointer-events:none;border-left:3px solid #ffac4d;box-shadow:inset 0 0 0 1px #48331640;
+  border-right:1px solid #ffb468;background:#ffb35042;z-index:2;
+}
+.strip::before {
+  position:absolute;top:0;bottom:0;content:"";background:linear-gradient(90deg,#15242850,transparent);
+  left:0;width:min(6px,100%)
+}
+.place:first-child .strip {top:-19px}
+.place:last-child .strip {bottom:-6px}
+.local {min-width:0;text-align:right}
+.local .finish {white-space:nowrap}
+.local strong {display:block;font-size:27px;letter-spacing:-.045em;font-weight:500;line-height:1.15}
+.local small {display:block;font-size:12px;color:#bfced0;margin-top:5px}
+.local .fit {color:var(--mint)}
+.local .miss {color:#ffcb8b}
+.local .finish {font-size:15px;color:#d9e5e4;letter-spacing:-.025em}
+.local .short {font-size:21px}
+.local .short .finish {font-size:13px}
+.tools {min-height:74px;justify-content:space-between;gap:10px}
+.tools button {font-size:14px;min-height:42px;padding:8px 11px;color:#fff}
+.tools .add {margin-left:-10px}
+.tools .find {border-color:#597378}
+.find svg {color:var(--orange)}
+.legend {gap:7px;font-size:12px;color:#c9d7d6}
+.hours-key {width:24px;height:5px;border-radius:2px;background:var(--mint)}
+.slot-key {margin-left:16px;width:12px;height:14px;background:#f2b06b44;border:solid var(--orange);border-width:0 1px 0 3px}
+.decision {justify-content:space-between;gap:22px;min-height:102px;padding:21px 28px}
+.result {gap:15px;min-width:0}
+#badge {display:grid;place-items:center;background:#dff3e4;color:#106343;height:46px;width:46px;flex:none;border-radius:50%}
+#badge.warn {background:#ffead0;color:#9c4d09}
+#badge svg {width:25px;height:25px}
+h2 {font-weight:600;font-size:20px;line-height:1.26;letter-spacing:-.035em}
+.result p,#weekHint,#warnings,#toast {overflow-wrap:anywhere}
+.result p {color:var(--muted);font-size:14px;margin-top:4px}
+.actions,.fileactions {gap:10px;flex:none}
+.primary {background:var(--green);color:#fff;border-color:var(--green)}
+.primary:hover {background:#0e483c}
+.secondary {background:transparent;border-color:#cbd4cc}
+#warnings {padding:13px 28px;border-top:1px solid #eadfcc;color:#81420c;background:#fff7e8;font-size:14px;border-radius:0 0 22px 22px}
+.week {padding-top:29px}
+.weekhead {gap:15px;justify-content:space-between;margin-bottom:15px}
+.weekhead h2 {font:normal 26px/1.15 var(--serif);letter-spacing:-.04em}
+.weekhead>span,.footnote,footer {color:var(--muted);font-size:13px}
+#days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.day {display:flex;flex-direction:column;align-items:flex-start;gap:4px;
+  background:#fffefa;border-color:#dce1d8;padding:12px 15px;text-align:left;
+  border-radius:12px;min-height:79px;min-width:0;position:relative}
+.day>span {font-size:12px;color:var(--muted);font-weight:500}
+.day>strong {font-size:16px;font-weight:600;letter-spacing:-.025em}
+.day:hover {border-color:var(--green)}
+.day[aria-pressed=true] {border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green);background:#edf5ea}
+.day.off {background:#edeee8}
+.day.off>strong {font-size:14px;font-weight:500;color:var(--muted)}
+.day .mark {position:absolute;top:11px;right:11px;color:#9c4d09}
+.day .mark svg {width:15px}
+.footnote {margin-top:10px}
+footer {border-top:1px solid var(--edge);margin-top:30px;padding:17px 0 24px;justify-content:space-between;gap:14px;flex-wrap:wrap;font-size:12px}
+dialog {width:min(465px,94vw);max-height:91dvh;overflow:auto;border:none;border-radius:18px;padding:26px;background:#fffefa;color:var(--ink);box-shadow:0 18px 90px #07201b40}
+dialog::backdrop {background:#09242680;backdrop-filter:blur(3px)}
+.dialogtitle {justify-content:space-between;gap:16px;margin-bottom:17px}
+.dialogtitle h2 {font:normal 30px/1.05 var(--serif);letter-spacing:-.04em}
+.dialogtitle button {padding:8px;min-width:36px;min-height:36px;border-radius:50%;background:#eef1eb}
+dialog input:not([type=checkbox]),dialog select,dialog textarea {display:block;width:100%;font-weight:400;min-width:0;margin:4px 0}
+dialog input[hidden] {display:none}
+dialog h3 {font-size:16px;margin:16px 0 4px}
+dialog p {color:#445d55;font-size:14px}
+.small {font-size:13px;color:var(--muted)}
+.two {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0 3px}
+.field-label,fieldset {margin-top:14px}
+fieldset {padding:0;border:none}
+.weekday {display:flex;gap:4px}
+.weekday button {width:100%;padding:5px 2px;min-height:39px;font-size:13px;background:#ebece6;border-radius:8px}
+.weekday button[aria-pressed=true] {background:var(--green);color:#fff}
+.check {font-size:14px;margin:16px 0;gap:8px}
+.check input {width:18px;height:18px;min-height:0;margin:0;accent-color:var(--green)}
+.dialogactions {gap:8px;justify-content:flex-end;margin-top:16px}
+.remove {margin-right:auto;color:#9c3e32;border-color:#d6bbb4}
+.error:not(:empty) {color:#9a2b24;font-size:14px;margin:10px 0}
+.fileactions {margin:18px 0}
+.text-link {color:#135847;text-decoration:underline;padding:10px 0;margin-top:8px}
+#tips>.primary,#manual>.primary {margin-top:18px}
+#toast {position:fixed;bottom:22px;left:50%;transform:translateX(-50%);color:#fff;background:#122d2c;box-shadow:0 4px 14px #14272025;padding:12px 20px;border-radius:10px;text-align:center;max-width:94vw;z-index:5}
+@media (max-width:1100px) {
+  :root {--left:175px;--right:152px;--gap:16px;--gutter:28px}
+  .board {padding:16px 22px 0}
+  .decision {padding:19px 22px}
+  .day {padding:11px}
+  .sky .local-clock {display:none}
+  .cityname strong {font-size:17px}
+}
+@media (max-width:900px) {
+  .intro {flex-wrap:wrap;gap:19px;padding:24px 0 21px;align-items:flex-start}
+  .when {flex:1}
+  .date-control {flex:1}
+  .datebox {justify-content:space-between}
+  .identity {flex-basis:100%}
+  .identity p {margin-top:6px;font-size:14px}
+  .day {padding:9px;min-height:69px}
+  .day .mark {top:auto;right:2px;bottom:0}
+  .weekhead>span {font-size:12px}
+  .result {gap:10px}
+  #badge {width:36px;height:36px}
+  .result h2 {font-size:18px}
+  .decision {gap:16px}
+  .result p {font-size:13px}
+  .actions button {padding:9px 12px;font-size:14px}
+  .legend {font-size:11px}
+  .sky {height:100%}
+  .cityinfo {font-size:11px}
+  .local strong {font-size:24px}
+  .local .short {font-size:18px}
+  .local .short .finish {font-size:12px}
+  .local .finish {font-size:14px}
+  .ruler,.place {grid-template-columns:160px minmax(0,1fr) 136px;gap:12px}
+}
+@media (max-width:750px) {
+  :root {--gutter:18px}
+  .mast {min-height:67px}
+  .brand {font-size:26px;gap:7px}
+  .brand svg {height:31px;width:31px}
+  .descriptor {display:none}
+  .board {padding:12px 19px 0}
+  .ruler {display:block;min-height:42px}
+  .tag {display:none}
+  .place {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 58px;gap:5px 10px;padding:4px 0 8px}
+  .track {height:58px;grid-column:1/-1;grid-row:2}
+  .place .strip,.place:first-child .strip,.place:last-child .strip {inset-block:0}
+  .city {padding:5px 6px}
+  .cityinfo {font-size:12px;margin-top:1px}
+  .local strong {font-size:23px}
+  .local small {font-size:12px;margin-top:1px}
+  .sky .local-clock {display:none}
+  .tools {flex-wrap:wrap;min-height:0;padding:10px 0 17px;gap:9px}
+  .legend {width:100%;order:-1;justify-content:center;margin-bottom:5px;font-size:12px}
+  .decision {align-items:stretch;flex-direction:column;padding:18px}
+  .actions button {flex:1}
+  #days {display:flex;overflow:auto;padding:3px 3px 9px;gap:7px;scroll-snap-type:x proximity}
+  .day {flex:1 0 101px;scroll-snap-align:start;padding:11px}
+  .weekhead {display:block;margin-bottom:10px}
+  .weekhead>span {display:block;margin-top:5px}
+  .weekhead h2 {font-size:25px}
+  .footnote {font-size:12px}
+  .week {padding-top:21px}
+  dialog {padding:19px}
+  #warnings {padding:12px 18px}
+}
+@media (max-width:525px) {
+  .when {flex-wrap:wrap;gap:10px}
+  .date-control {flex:1 0 100%}
+  .time-control,.length-control {flex:1;min-width:0}
+  .picker {flex:1}
+  select.fold {font-size:13px;padding-left:5px;padding-right:3px}
+  .control label {font-size:12px;margin-bottom:4px}
+  .intro {padding:20px 0 14px;gap:16px}
+  .identity p {font-size:14px}
+  .wide-label {display:none}
+  nav {gap:4px}
+  .quiet, #help {width:32px;padding:4px}
+  .switch button {padding:4px 8px}
+  .switch {margin-right:3px}
+  .cityname strong {font-size:17px}
+  .board {padding:9px 15px 0}
+  .panel,.board {border-top-left-radius:16px;border-top-right-radius:16px}
+  .axis {margin:0}
+  #ticks span {font-size:11px}
+  .board .tools button {font-size:13px;padding:8px 7px;gap:4px}
+  .tools .add {margin-left:-6px}
+  .tools svg {width:16px}
+  .local strong {font-size:21px}
+  .local .short .finish {display:block}
+  .local .short {font-size:17px}
+  .decision {padding:15px}
+  .actions button {font-size:14px;padding:9px 8px}
+  .result h2 {font-size:17px}
+  .fileactions {flex-wrap:wrap}
+  .fileactions button {flex:1}
+}
+@media (max-width:370px) {
+  :root {--gutter:12px}
+  .brand {font-size:23px;gap:5px}
+  .brand svg {height:25px;width:25px}
+  .cityname {gap:4px}
+  #badge {display:none}
+  .cityinfo,.local small {font-size:11px}
+  .local .finish {font-size:12px}
+  .local strong {font-size:18px}
+  .tools {gap:5px}
+  .actions {gap:6px}
+  .actions button {font-size:13px;padding:8px 5px}
+  .switch button {font-size:12px;padding:4px 5px}
+  .board .tools button {font-size:12px}
+  .board {padding:9px 13px 0}
+}
+@media (prefers-reduced-motion:reduce) {button{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="container mast">
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#fa833f" d="M5 23a15 15 0 1 1 30 0"/><path fill="none" stroke="#113a38" stroke-width="3" stroke-linecap="round" d="M3 23h34M7 29h26M14 35h12"/><path d="M14 18a7 7 0 0 1 7-5" fill="none" stroke="#ffefe0" stroke-width="2.5" stroke-linecap="round"/></svg>Dawnrail</div>
+    <span class="descriptor">Time zone planner</span>
+    <nav aria-label="Planner settings">
+      <div class="switch" role="group" aria-label="Clock format">
+        <button id="h24" aria-pressed="true">24h</button><button id="h12" aria-pressed="false">12h</button>
+      </div>
+      <button id="files" class="quiet" aria-label="Plan files" title="Save, load or reset a plan"><span data-icon="folder"></span><span class="wide-label">Plan files</span></button>
+      <button id="help" class="quiet" aria-label="How to use Dawnrail" title="How to use Dawnrail"><span data-icon="help"></span></button>
+    </nav>
+  </div>
+</header>
+<main class="container">
+  <noscript>This planner needs JavaScript enabled in your local browser. It does not connect to a server.</noscript>
+  <section class="intro" aria-label="Meeting details">
+    <div class="identity">
+      <h1><button id="rename"><span id="eventTitle">Team handoff</span><span data-icon="pencil"></span></button></h1>
+      <p>Drag the marker to compare local times.</p>
+    </div>
+    <div class="when">
+      <div class="control date-control">
+        <label id="dateLabel" for="date">Host date</label>
+        <div class="datebox">
+          <button id="prev" aria-label="Previous day" title="Previous day"><span data-icon="back"></span></button>
+          <div class="picker"><span id="displayDate"></span><input type="date" id="date" min="2020-01-01" max="2099-12-31" required></div>
+          <button id="next" aria-label="Next day" title="Next day"><span data-icon="next"></span></button>
+        </div>
+      </div>
+      <div class="control time-control"><label for="hostTime" id="hostClock">Host time</label><select id="hostTime"></select></div>
+      <div class="control length-control"><label for="length">Duration</label><select id="length"></select></div>
+    </div>
+  </section>
+  <section class="panel" id="panel" aria-label="Synchronized time zones">
+    <div class="board">
+      <div class="ruler">
+        <div class="tag" id="count"></div>
+        <div class="axis" id="axis" role="slider" tabindex="0" aria-label="Meeting start in host time" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="95" aria-valuenow="0">
+          <div id="ticks"></div>
+          <span class="knob" id="knob"></span>
+        </div>
+        <div class="tag right-tag">Local time</div>
+      </div>
+      <div id="places"></div>
+      <div class="tools">
+        <button id="add" class="add"><span data-icon="plus"></span>Add location</button>
+        <div class="legend"><span class="hours-key"></span>Working hours<span class="slot-key"></span>Meeting</div>
+        <button id="best" class="find"><span data-icon="center"></span>Find best time</button>
+      </div>
+    </div>
+    <div class="decision">
+      <div class="result"><span id="badge"></span><div class="result-text"><h2 id="verdict"></h2><p id="explain"></p></div></div>
+      <div class="actions">
+        <button id="copy" class="secondary"><span data-icon="copy"></span>Copy times</button>
+        <button id="save" class="primary"><span data-icon="calendar"></span>Save .ics</button>
+      </div>
+    </div>
+    <div id="warnings" hidden></div>
+  </section>
+  <p id="live" role="status" aria-atomic="true" class="sr"></p>
+  <section class="week" aria-labelledby="weekTitle">
+    <div class="weekhead"><h2 id="weekTitle">The next seven days</h2><span id="weekHint"></span></div>
+    <div id="days"></div>
+    <p class="footnote" id="weekNote">Select a date to jump to its best time. Sky colors show clock hours, not actual daylight.</p>
+  </section>
+  <footer><span>Dawnrail · 1.0</span><span>Offline · No account · No automatic saves</span></footer>
+</main>
+<dialog id="edit" aria-labelledby="editHeading">
+  <form id="placeForm" novalidate>
+    <div class="dialogtitle"><h2 id="editHeading">Edit location</h2><button type="button" data-close aria-label="Close location editor"></button></div>
+    <label for="filter">Find a city or time zone</label>
+    <input id="filter" placeholder="Try Tokyo or Europe/Kyiv" autocomplete="off" maxlength="70">
+    <label for="zone" class="field-label">Time zone</label>
+    <select id="zone" required></select>
+    <label for="city" class="field-label">Display name</label>
+    <input id="city" required maxlength="32" autocomplete="off">
+    <div class="two">
+      <div><label for="opens">Available from</label><select id="opens"></select></div>
+      <div><label for="closes">Until</label><select id="closes"></select></div>
+    </div>
+    <p id="hoursHint" class="small"></p>
+    <fieldset><legend>Days the shift starts</legend><div id="weekday" class="weekday"></div></fieldset>
+    <label class="check"><input type="checkbox" id="host">Use this location for dates and start times</label>
+    <p class="error" id="placeError" role="alert"></p>
+    <div class="dialogactions"><button type="button" class="remove" id="remove">Remove</button>
+      <button class="primary" type="submit" id="commitCity">Apply</button></div>
+  </form>
+</dialog>
+<dialog id="nameBox" aria-labelledby="nameHeading">
+  <form id="nameForm">
+    <div class="dialogtitle"><h2 id="nameHeading">Meeting title</h2><button type="button" data-close aria-label="Close title editor"></button></div>
+    <label for="titleInput">Shown in copied times and your calendar file</label>
+    <input id="titleInput" maxlength="80" required autocomplete="off">
+    <p class="error" id="nameError" role="alert"></p>
+    <div class="dialogactions"><button class="primary" type="submit">Save title</button></div>
+  </form>
+</dialog>
+<dialog id="planBox" aria-labelledby="planHeading">
+  <div class="dialogtitle"><h2 id="planHeading">Plan files</h2><button data-close aria-label="Close plan files"></button></div>
+  <p>Save the team, working hours, title and selected time to a local JSON file. Opening a file replaces the current plan.</p>
+  <div class="fileactions">
+    <button class="primary" id="savePlan"><span data-icon="down"></span>Save plan</button>
+    <button class="secondary" id="loadPlan"><span data-icon="folder"></span>Open plan</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </div>
+  <p class="small">Plan files are plain text. Avoid sensitive meeting titles and names.</p>
+  <p class="error" id="fileError" role="alert"></p>
+  <button class="text-link" id="demo">Restore example plan</button>
+</dialog>
+<dialog id="tips" aria-labelledby="tipsHeading">
+  <div class="dialogtitle"><h2 id="tipsHeading">Using Dawnrail</h2><button data-close aria-label="Close guide"></button></div>
+  <h3>Start with your team</h3><p>Click a location to edit its name, time zone and available days. The first row is the host. Changing hosts keeps the same instant. A shift ending after midnight belongs to its starting day; identical times mean 24 hours.</p>
+  <h3>Read the rails</h3><p>Each skyline is one local clock. Mint bars show working hours; orange marks the meeting. Colors are illustrative, not solar data. Drag any skyline or focus the ruler and use the arrow keys. Page Up and Down jump one hour.</p>
+  <h3>Find a fit</h3><p>Starts are 15 minutes apart. Best time minimizes total minutes outside working hours, then the largest individual overrun. Ties favor space from shift edges (up to two hours), then earlier starts. Overlap ignores holidays, bookings and whether a time has passed.</p>
+  <h3>Share the result</h3><p>Copy the local times or save a one-off .ics event in UTC. No invites are sent. The calendar file includes the meeting title and location labels. Your browser supplies time zone rules. Verify distant dates if a region changes its clocks.</p>
+  <button data-close class="primary">Got it</button>
+</dialog>
+<dialog id="manual" aria-labelledby="manualHeading">
+  <div class="dialogtitle"><h2 id="manualHeading">Copy meeting times</h2><button data-close aria-label="Close copied times"></button></div>
+  <label for="textOutput">Clipboard unavailable. Select and copy this text.</label>
+  <textarea id="textOutput" rows="9" readonly></textarea>
+  <button class="primary" data-close>Done</button>
+</dialog>
+<div role="status" aria-atomic="true" id="toast" hidden></div>
+<script>
+/* All instants are integer UTC minutes. All daily hours are local wall minutes. */
+const Clock = (() => {
+  'use strict';
+  const STEP = 15;
+  const MIN_DATE = '2020-01-01', MAX_DATE = '2099-12-31';
+  const formats = new Map(), cache = new Map();
+  const pad = n => String(n).padStart(2, '0');
+  const iso = ms => new Date(ms).toISOString().slice(0, 10);
+  const midnight = date => Date.parse(date + 'T00:00:00Z') / 60000;
+  const shift = (day, n) => iso((midnight(day) + 1440 * n) * 60000);
+  const validDate = d => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) &&
+    d >= MIN_DATE && d <= MAX_DATE && Number.isFinite(midnight(d)) && iso(midnight(d) * 60000) === d;
+  const calendarDate = (d, opts) => new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: 'UTC' }).format(midnight(d) * 60000);
+  function formatFor(zone) {
+    if (!formats.has(zone)) {
+      formats.set(zone, new Intl.DateTimeFormat('en-GB', {
+        timeZone: zone, calendar: 'gregory', numberingSystem: 'latn',
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      }));
+    }
+    return formats.get(zone);
+  }
+  function wall(zone, instant) {
+    let mem = cache.get(zone);
+    if (!mem || mem.size > 12000) {
+      if (cache.size >= 20) cache.delete(cache.keys().next().value);
+      cache.set(zone, mem = new Map());
+    }
+    if (!mem.has(instant)) {
+      const parts = {};
+      for (const p of formatFor(zone).formatToParts(instant * 60000)) {
+        if (p.type !== 'literal') parts[p.type] = +p.value;
+      }
+      const date = parts.year + '-' + pad(parts.month) + '-' + pad(parts.day);
+      const day = Date.UTC(parts.year, parts.month - 1, parts.day) / 60000;
+      const mins = (parts.hour % 24) * 60 + parts.minute;
+      mem.set(instant, { date, mins, weekday: (day / 1440 + 4) % 7, offset: day + mins - instant });
+    }
+    return mem.get(instant);
+  }
+  function time(mins, twelve = false) {
+    const h = Math.floor(mins / 60);
+    return (twelve ? String(h % 12 || 12) : pad(h)) + ':' + pad(mins % 60) +
+      (twelve ? (h < 12 ? ' am' : ' pm') : '');
+  }
+  function offset(mins) {
+    return 'UTC' + (mins === 0 ? '' : (mins > 0 ? '+' : '−') + Math.floor(Math.abs(mins) / 60) +
+       (mins % 60 ? ':' + pad(Math.abs(mins) % 60) : ''));
+  }
+  function inside(place, local) {
+    const { start, end, days } = place;
+    let { mins, weekday } = local;
+    if (start < end) return days.includes(weekday) && mins >= start && mins < end;
+    // A shift crossing midnight belongs to the day it started on.
+    if (mins < end) weekday = (weekday + 6) % 7;
+    return days.includes(weekday) && (mins >= start || mins < end);
+  }
+  function outside(place, t) {
+    const first = wall(place.zone, t);
+    if (first.offset === wall(place.zone, t + STEP).offset) {
+      return inside(place, first) ? 0 : STEP;
+    }
+    // A few time-zone transitions happen off the quarter-hour boundary.
+    let missed = 0;
+    for (let n = 0; n < STEP; n++) if (!inside(place, wall(place.zone, t + n))) missed++;
+    return missed;
+  }
+  function startsOn(zone, date) {
+    const zero = midnight(date), starts = [];
+    for (let t = zero - 840; t < zero + 2160; t += STEP) {
+      if (wall(zone, t).date === date) starts.push(t);
+    }
+    return starts;
+  }
+  function compareScores(a, b) {
+    return a.missed - b.missed || a.worst - b.worst || b.buffer - a.buffer ||
+      b.comfort - a.comfort || a.instant - b.instant;
+  }
+  function plan(team, date, duration) {
+    const starts = startsOn(team[0].zone, date);
+    if (!starts.length) return { date, slots: [], best: null, good: [] };
+    const width = duration / STEP;
+    const rows = team.map(place => {
+      // Include time on either side, so midnight isn't treated as a hard stop.
+      const low = starts[0] - 120, high = starts.at(-1) + duration + 120;
+      const points = [0], free = [];
+      for (let t = low; t < high; t += STEP) {
+        const out = outside(place, t);
+        points.push(points.at(-1) + out);
+        free.push(out === 0);
+      }
+      return starts.map(t => {
+        const p = (t - low) / STEP;
+        const missed = points[p + width] - points[p];
+        let buffer = 0;
+        if (!missed) {
+          for (; buffer < 8; buffer++) {
+            if (!free[p - buffer - 1] || !free[p + width + buffer]) break;
+          }
+        }
+        return {
+          local: wall(place.zone, t), finish: wall(place.zone, t + duration),
+          open: free[p], missed, buffer: buffer * STEP
+        };
+      });
+    });
+    const slots = starts.map((instant, i) => {
+      const people = rows.map(row => row[i]);
+      return {
+        i, instant, people,
+        missed: people.reduce((n, r) => n + r.missed, 0), worst: Math.max(...people.map(p => p.missed)),
+        comfort: people.reduce((n, r) => n + r.buffer, 0),
+        buffer: Math.min(...people.map(p => p.buffer)), count: people.filter(p => !p.missed).length
+      };
+    });
+    const best = slots.reduce((a, b) => compareScores(a, b) <= 0 ? a : b);
+    return { date, slots, best, good: slots.filter(x => x.missed === 0) };
+  }
+  function overlaps(good) {
+    const runs = [];
+    for (const s of good) {
+      const previous = runs.at(-1);
+      if (previous && previous.last.instant + STEP === s.instant &&
+        previous.last.people[0].local.offset === s.people[0].local.offset) previous.last = s;
+      else runs.push({ first: s, last: s });
+    }
+    return runs;
+  }
+  const label = (place, who, twelve = false) => {
+    const { local: a, finish: b } = who;
+    const day = date => calendarDate(date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    const changed = a.offset !== b.offset;
+    return place.label + ' · ' + day(a.date) + ', ' + time(a.mins, twelve) + (changed ? ' ' + offset(a.offset) : '') +
+      ' – ' + (b.date === a.date ? '' : day(b.date) + ', ') + time(b.mins, twelve) +
+      ' ' + offset(b.offset) + ' (' + place.zone + ')';
+  };
+  function summary(state, slot) {
+    const { title, duration, team, twelve } = state;
+    return [title + ' · ' + duration + ' min', ...team.map((p, i) => label(p, slot.people[i], twelve))].join('\n');
+  }
+  function icalText(value) {
+    return value.replace(/\\/g, '\\\\').replace(/([,;])/g, '\\$1').replace(/\r\n|\r|\n/g, '\\n');
+  }
+  function fold(line) {
+    // RFC 5545 section 3.1: 75 octets per physical line, including the continuation space.
+    const encoder = new TextEncoder();
+    let current = '', size = 0;
+    for (const chr of line) {
+      const bytes = encoder.encode(chr).length;
+      if (size + bytes > 75) { current += '\r\n '; size = 1; }
+      current += chr; size += bytes;
+    }
+    return current;
+  }
+  const stamp = ms => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+  function ics(state, slot, now, uid) {
+    const lines = [
+      'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Dawnrail//Offline Meeting Planner 1.0//EN',
+      'CALSCALE:GREGORIAN', 'BEGIN:VEVENT', 'UID:' + uid + '@dawnrail.invalid',
+      'DTSTAMP:' + stamp(now), 'DTSTART:' + stamp(slot.instant * 60000),
+      'DTEND:' + stamp((slot.instant + state.duration) * 60000),
+      'SUMMARY:' + icalText(state.title),
+      'DESCRIPTION:' + icalText(summary(state, slot)), 'END:VEVENT', 'END:VCALENDAR'
+    ];
+    return lines.map(fold).join('\r\n') + '\r\n';
+  }
+  const textOk = (s, n) => typeof s === 'string' && s.trim().length > 0 && s.length <= n &&
+    !/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/.test(s) &&
+    !/[\ud800-\udfff]/u.test(s);
+  function validate(raw) {
+    const bad = msg => { throw new Error(msg); };
+    if (!raw || raw.version !== 1 || !Array.isArray(raw.team) || raw.team.length < 1 || raw.team.length > 8)
+      bad('Choose a Dawnrail plan with 1 to 8 locations.');
+    if (!validDate(raw.date) || !textOk(raw.title, 80) || typeof raw.twelve !== 'boolean' ||
+        !Number.isInteger(raw.duration) || raw.duration < STEP || raw.duration > 180 || raw.duration % STEP)
+      bad('Check the meeting title, date or length in this plan.');
+    const team = raw.team.map(p => {
+      if (!p || !textOk(p.label, 32) || !textOk(p.zone, 70) ||
+          !/^[A-Za-z_+-]+(?:\/[\w+-]+){1,2}$|^UTC$/.test(p.zone))
+        bad('Check the city names and time zones in this plan.');
+      try { formatFor(p.zone); } catch { bad('Your browser does not recognize ' + p.zone + '.'); }
+      if (![p.start, p.end].every(x => Number.isInteger(x) && x >= 0 && x < 1440 && !(x % STEP)) ||
+          !Array.isArray(p.days) || !p.days.length || p.days.length > 7 ||
+          !p.days.every(x => Number.isInteger(x) && x >= 0 && x < 7))
+        bad('Check the working hours and days in this plan.');
+      return { label: p.label.trim(), zone: p.zone, start: p.start, end: p.end, days: [...new Set(p.days)] };
+    });
+    if (!Number.isSafeInteger(raw.instant) || !startsOn(team[0].zone, raw.date).includes(raw.instant))
+      bad('This plan’s start time no longer matches the host date.');
+    return {
+      version: 1, team, title: raw.title.trim(), twelve: raw.twelve, duration: raw.duration,
+      date: raw.date, instant: raw.instant
+    };
+  }
+  return { STEP, MAX_DATE, MIN_DATE, pad, shift, validDate, calendarDate, formatFor, wall, time, offset,
+    inside, outside, startsOn, compareScores, plan, overlaps, label, summary, ics, fold, validate, textOk };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = Clock;
+</script>
+<script>
+/* Original vector panoramas. The palette is a clock, not a sunrise forecast. */
+const Sky = (() => {
+  'use strict';
+  const stops = ['#172749','#20325b','#354271','#575588','#976b91','#e38a82','#ffb071',
+    '#ffce8f','#fce3af','#c6e9e2','#a4dfeb','#88cde4','#75c1db','#83c9df','#a2dbe5',
+    '#cae3d9','#f8dfaf','#ffbb7c','#fc8b6b','#bb6379','#73517e','#474374','#303b69','#1e2e53'];
+  const rect = (x,y,w,h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+  const circle = (x,y,r) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
+  function random(seed) {
+    return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  }
+  function landmark(zone) {
+    if (zone === 'Europe/London') return `
+      <g transform="translate(215 0)">
+        <path d="M0 76V61h3v-3h4v3h9V45h2v-6h1l4-13 4 13h1v6h2v16h5L40 56H63L69 61h3v-6h3v-6h1v6h3v15h14v7z"/>
+        <path d="M22 28v-8h1v8M17 44h12v4H17" stroke="currentColor" stroke-width=".9"/>
+        <circle cx="23" cy="50.5" r="3.3" fill="#ffd890"/><path d="M23 48v3l2 1" fill="none" stroke="#182533" stroke-width="1"/>
+        ${Array.from({length:9},(_,i)=>rect(37+i*3.8,64,1.6,5)).join('').replaceAll('<rect','<rect fill="#ffd890"')}
+        <g fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="152" cy="50" r="24"/>
+          <path d="M144 74l8-24 9 24M128 50h48M152 26v48M135 33l34 34M135 67l34-34" stroke-width=".7"/>
+          ${Array.from({length:16},(_,i)=>circle(152+24*Math.cos(i*Math.PI/8),50+24*Math.sin(i*Math.PI/8),.7)).join('')}
+        </g>
+      </g>
+      <path fill-rule="evenodd" d="M383 72v-8h75v8z
+      M388 72a7 6 0 0 1 14 0 M405 72a7 6 0 0 1 14 0 M422 72a7 6 0 0 1 14 0 M439 72a7 6 0 0 1 14 0"/>
+      <path d="M492 72V52L508 22l-3 50zM514 68V48h12v20M536 70C526 55 537 37 540 37Q552 51 546 70Z"/>`;
+    if (zone === 'America/New_York') return `
+      <g transform="translate(370 0)"><path d="M-80 75V48h14v13h8V45h5v-6h7v6h3v19h6V55h6V39h6v-4h3v-5h3v-9h2v9h3v5h3v4h4v22h12V44h4v-7l4-7V20h1v10l5 7v7h4v27h9V51h10v-6h3v13h13v15h-2z"/>
+      <path d="M74 72V43h16v-8h9v-6h7v5h3v9h5v29zM78 46h8v2h-8z"/>
+      <path d="M-16 35v-7M14 45V34" stroke="#fbd79c" opacity=".6"/></g>
+      <g transform="translate(74 0)"><path d="M0 70v-3h3v-3h4v-6h14v6h4v3h3v3zM8 58l3-15-5-12 2-1 6 9 3-4 3 4-1 4 4 1-1 5-4-2 2 11zM7 32l-2-5 3-2 2 4zM16 38l-3-5 3 2 1-5 1 5 4-3-3 6z"/></g>
+      <g transform="translate(540 0)"><path d="M0 66h175v4H0zM32 75V43h5v32zM40 75V43h5v32zM31 44h15v5H31zM129 75V43h5v32zM137 75V43h5v32zM128 44h15v5h-15z"/>
+      <path d="M0 65Q20 63 38 44Q85 85 135 44Q150 63 175 65" stroke="currentColor" fill="none" stroke-width="1.7"/>
+      ${Array.from({length:15},(_,i)=>rect(45+i*5.6,67-17*Math.pow((i-7)/7,2)-3,.8,3+17*Math.pow((i-7)/7,2))).join('')}</g>`;
+    if (/Kolkata|Calcutta/.test(zone)) return `
+      <g transform="translate(157 0)"><path fill-rule="evenodd" d="M0 76v-4h4V42h2v-4h2l3-5 3 5h2v4h3v13h4V45h30v10h5V42h3v-4h2l3-5 3 5h2v4h2v30h4v4z
+        M29 74V62q9-18 19 0v12Z M8 70V58a3.5 3.5 0 0 1 7 0v12z M62 70V58a3.5 3.5 0 0 1 7 0v12z"/>
+        <path d="M24 46Q25 38 38 33Q51 38 52 46zM38 34v-6h1v6z"/>
+        <path d="M22 47h32M4 45h15M58 45h15" stroke="#fcd5ac" fill="none" stroke-width="1"/>
+      </g>
+      <path d="M347 75v-9h6V54h5v-6h5v6h7v-8h4Q378 30 389 28v-5h1v5Q402 30 406 46h4v8h6v-6h5v6h5v12h6v9z"/>
+      <path d="M359 49q1-11 8 0M413 49q3-11 8 0M511 72V41h18v31zM537 73V31h19v42zM560 73V47h12v26z"/>
+      ${[65,261,472,608].map((x,i)=>`<g transform="translate(${x} ${i%2===0?6:0})"><path d="M0 69q3-12 2-25l2-1 1 26zM3 45Q-4 35-13 45q8-2 13 3Q-5 46-8 56q7-6 11-8Q6 50 12 55Q13 48 6 45q8-3 13 2q-3-11-13-6q5-8 8-8Q4 31 3 42Q-1 33-6 35z"/></g>`).join('')}`;
+    if (/Tokyo|Seoul|Hong_Kong|Taipei|Shanghai|Singapore|Sydney/.test(zone)) return `
+      <path d="M334 74L346 35l4-15 4 15 12 39h-6l-10-23-10 23zM342 40h16v4h-16zM340 50h20v4h-20zM349 22v-8h2v8zM450 69V43h24v26zM482 69V25h8v-5h1v5h6v44z"/>
+      <path d="M315 73V57H183l35-21 31-10 24 15z" opacity=".6"/>`;
+    return `<path d="M184 73V46h12v-6h10v6h3v23h17V31h8v-5h3v5h6v38h9V43h13v30zM379 71V37h6V20h1v17h6v34zM419 75V49l17-21v47z"/>
+      <path d="M465 68Q520 25 585 63" stroke="currentColor" fill="none" stroke-width="2"/>
+      <path d="M450 63h157v4H450zM474 75V56h4v19zM576 75V57h4v18z"/>`;
+  }
+  function sky(row, slots, zone, twelve) {
+    const size = slots.length, at = i => slots[Math.min(size-1, Math.max(i, 0))].people[row];
+    const frac = i => (i * 720 / size).toFixed(2);
+    const colors = [], light = [], open = [], labels = [];
+    const seed = [...zone].reduce((s, x) => s * 31 + x.charCodeAt(0) | 0, 419);
+    const rand = random(seed);
+    let dawn = -1, moon = -1, buildings = '', windows = '', mode = '';
+    for (let i = 0; i < size; i++) {
+      const p = at(i), h = p.local.mins / 60, x = frac(i);
+      if (Number.isInteger(h) || i === 0 || p.local.offset !== at(i-1).local.offset) {
+        colors.push(`<stop offset="${i/size}" stop-color="${stops[Math.floor(h)]}"/>`);
+      }
+      if (h === 11.5) dawn = x;
+      if (h === 1.5) moon = x;
+      if ((h < 4 || h >= 20) && rand() > .23) {
+        light.push(circle(+x+rand()*3, 5+rand()*30, rand()*.9+.4));
+      }
+      if (!p.open) continue;
+      if (!i || !at(i-1).open) mode = i;
+      if (i === size-1 || !at(i+1).open) {
+        open.push(`<path d="M${frac(mode)} 79H${frac(i+1)}" stroke="#baf5d2" stroke-width="5"/>`);
+      }
+    }
+    for (let x = 0; x < 720;) {
+      const w = Math.floor(rand()*10)+5, y = (50+rand()*17)|0;
+      buildings += rect(x,y,w,74-y);
+      if (rand() > .4) buildings += rect(x+w/4,y-3,w/2,3);
+      const h = at(Math.floor(x*size/720)).local.mins/60;
+      if (h >= 18 || h <= 6) {
+        for (let j = x+2; j < x+w-1; j+=3.8) for (let k = y+3; k < 70; k+=4) {
+          if (rand() > .56) windows += rect(j,k,1.4,1.5);
+        }
+      }
+      x += w + Math.floor(rand()*2);
+    }
+    for (let i = 0; i < size; i++) {
+      const h = at(i).local.mins / 60;
+      if (h % 3 !== 0 || i < 3 || i > size-3) continue;
+      const color = h >= 6 && h <= 18 ? '#182932' : '#ffffff';
+      labels.push(`<text text-anchor="middle" x="${frac(i)}" y="16" font-size="11" font-weight="600" fill="${color}">${twelve ? (h%12||12)+(h<12?'a':'p') : Clock.pad(h)}</text>`);
+    }
+    return `<svg class="sky" viewBox="0 0 720 82" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="air${row}">${colors.join('')}</linearGradient>
+        <linearGradient id="haze${row}" x1="0%" y1="0%" x2="0%" y2="100%"><stop stop-color="#ffb87d" stop-opacity="0"/><stop offset="1" stop-color="#ffeecc" stop-opacity=".38"/></linearGradient>
+      </defs>
+      <path fill="url(#air${row})" d="M0 0h720v82H0z"/><path fill="url(#haze${row})" d="M0 0h720v76H0z"/>
+      <g fill="#ffebc6" opacity=".82">${light.join('')}</g>
+      ${dawn>=0?`<g fill="#fff6c7"><circle cx="${dawn}" cy="32" r="19" opacity=".24"/><circle cx="${dawn}" cy="32" r="12"/></g>`:''}
+      ${moon>=0?`<path transform="translate(${moon} 24)" d="M2-8A9 9 0 1 0 8 5A9 9 0 0 1 2-8" fill="#fff0c2"/>`:''}
+      <path fill="#fff" fill-opacity=".3" d="M161 29q4-4 10-3q3-8 11-5q8 1 10 5q4-1 10 3zM537 25q5-4 10-3q5-8 11-5q4 0 9 5q5-1 9 3z"/>
+      <path fill="#38475d" fill-opacity=".35" d="M0 55Q61 43 112 56T249 55T396 52T511 56T624 52T720 55V73H0Z"/>
+      <g fill="#192e41" opacity=".72">${buildings}</g><g fill="#ffda93" fill-opacity=".8">${windows}</g>
+      <g color="#102433" fill="currentColor">${landmark(zone)}${rect(0,71,720,11)}</g>
+      <path d="M0 79H720" stroke="#61727a" stroke-width="5"/>${open.join('')}
+      <g class="local-clock">${labels.join('')}</g>
+    </svg>`;
+  }
+  return { sky };
+})();
+</script>
+<script>
+(() => {
+  'use strict';
+  const { STEP, MIN_DATE, MAX_DATE, shift, validDate, calendarDate, wall, time, offset, plan, validate } = Clock;
+  const $ = id => document.getElementById(id);
+  const paths = {
+    pencil:'M15 5l4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z',
+    help:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17h.01',
+    folder:'M3 18V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18',
+    back:'M14 6l-6 6 6 6',next:'M10 6l6 6-6 6',plus:'M12 4v16M4 12h16',
+    center:'M12 2v4m0 12v4M2 12h4m12 0h4M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
+    copy:'M10 8h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1',
+    calendar:'M4 5h16a1 1 0 0 1 1 1v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1zM8 3v4m8-4v4M3 10h18m-9 3v5m-2.5-2.5h5',
+    check:'M5 12l5 5L20 7',clock:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+    down:'M12 3v13M6 10l6 6 6-6M4 16v4h16v-4',close:'M6 6l12 12M18 6L6 18'
+  };
+  const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[key]}"/></svg>`;
+  for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
+  for (const el of document.querySelectorAll('[data-close]')) {
+    if (!el.textContent) el.innerHTML = icon('close');
+    el.addEventListener('click', () => el.closest('dialog').close());
+  }
+  const html = s => String(s).replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[x]);
+  const option = (key, text) => `<option value="${html(key)}">${html(text)}</option>`;
+  const week = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const fullDay = d => calendarDate(d, { weekday:'short', day:'numeric', month:'short', year:'numeric' });
+  const shortDay = d => calendarDate(d, { weekday:'short', day:'numeric', month:'short' });
+  const fmt = mins => time(mins, state.twelve);
+  const host = () => state.team[0];
+  const initial = () => {
+    const now = Math.floor(Date.now()/60000);
+    let date = shift(wall('Europe/London', now).date, 1);
+    while ([0,6].includes(new Date(date+'T00:00:00Z').getUTCDay())) date = shift(date, 1);
+    const site = (label, zone, start, end) => ({ label, zone, start, end, days:[1,2,3,4,5] });
+    return {
+      version:1, title:'Team handoff', date, twelve:false, duration:45,
+      team:[site('London','Europe/London',480,1080),site('New York','America/New_York',540,1020),site('Mumbai','Asia/Kolkata',660,1290)]
+    };
+  };
+  let state = initial(), current, selected, days, toastTimer, liveTimer;
+  const toast = msg => {
+    clearTimeout(toastTimer); $('toast').textContent = msg; $('toast').hidden = false;
+    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3400);
+  };
+  const setPressed = (el, value) => el.setAttribute('aria-pressed', String(value));
+  const setText = (id, text) => { $(id).textContent = text; };
+  const hours = p => p.start === p.end ? '24 h from '+fmt(p.start) : fmt(p.start) + '–' + fmt(p.end) + (p.end < p.start ? ' +1' : '');
+  const repeated = (p, s) => p.slots.some(x => x.i !== s.i && x.people[0].local.mins === s.people[0].local.mins);
+  function startLabel(p, slot) {
+    const a = slot.people[0].local;
+    return fmt(a.mins) + (repeated(p, slot) ? ' ' + offset(a.offset) : '');
+  }
+  function timeOptions() {
+    $('hostTime').classList.toggle('fold',current.slots.length>96);
+    $('hostTime').innerHTML = current.slots.map(s => option(s.i, startLabel(current, s))).join('');
+    $('hostTime').value = selected.i;
+    $('length').value = state.duration;
+    $('date').value = state.date;
+    setText('displayDate', fullDay(state.date));
+    $('prev').disabled = state.date === MIN_DATE;
+    $('next').disabled = state.date === MAX_DATE;
+    $('dateLabel').title = 'Date in ' + host().label;
+    $('hostClock').title = host().label + ' · ' + host().zone;
+    setText('eventTitle', state.title);
+    $('rename').setAttribute('aria-label', state.title + ' – change meeting title');
+    $('rename').title = 'Change meeting title';
+    setPressed($('h12'), state.twelve); setPressed($('h24'), !state.twelve);
+  }
+  function buildBoard() {
+    const n = current.slots.length;
+    setText('count', state.team.length + (state.team.length === 1 ? ' location' : ' locations'));
+    $('axis').setAttribute('aria-valuemax', String(n-1));
+    $('ticks').innerHTML = current.slots.map((s, i) => {
+      const m = s.people[0].local.mins;
+      if (m % 180 || (i && i < 5) || i > n-5) return '';
+      return `<span style="left:${i/n*100}%" aria-hidden="true">${state.twelve?(m/60%12||12)+(m<720?'a':'p'):Clock.pad(m/60)}</span>`;
+    }).join('');
+    $('places').innerHTML = state.team.map((p,i) => `
+      <div class="place">
+        <button class="city" data-city="${i}" title="${html(p.zone)} · Edit location">
+          <span class="cityname"><strong>${html(p.label)}</strong>${i?'':'<span class="host">Host</span>'}${icon('pencil')}</span>
+          <span class="cityinfo" id="info${i}"></span><span class="sr">Edit location and hours</span>
+        </button>
+        <div class="track" aria-hidden="true">${Sky.sky(i,current.slots,p.zone,state.twelve)}<span class="strip"></span></div>
+        <div class="local" id="local${i}"></div>
+      </div>`).join('');
+    $('add').disabled = state.team.length >= 8;
+    $('add').title = $('add').disabled ? 'Up to 8 locations' : 'Add another location';
+  }
+  function weekBoard() {
+    setText('weekTitle',days.length===7 ? 'The next seven days' : 'Remaining dates');
+    setText('weekHint','Best starts in '+host().label+' · '+state.duration+' min');
+    $('days').innerHTML = days.map((p, i) => {
+      if (!p.best) return '';
+      const changed = p.best.people.some((s, j) => s.local.offset !== days[0].best.people[j].local.offset);
+      const day = shortDay(p.date);
+      const suggestion = p.good.length ? startLabel(p,p.best) : 'No overlap';
+      const hint = (p.good.length ? p.good.length + ' start' + (p.good.length !== 1 ? 's' : '') + ' fit' : 'Closest: '+startLabel(p,p.best)) +
+        (changed ? ' · UTC offset changes for at least one location' : '');
+      return `<button class="day${p.good.length?'':' off'}" data-date="${p.date}" aria-pressed="${i===0}"
+        title="${html(hint)}">
+        <span>${day}</span><strong>${suggestion}</strong><span class="sr">${html(hint)}</span>${changed?' <span class="mark">'+icon('clock')+'</span>':''}</button>`;
+    }).join('');
+    $('days').scrollLeft = 0;
+    const hint = $('days').querySelector('.mark') ?
+      ' A clock marks changed UTC offsets compared with the first day.' : '';
+    setText('weekNote','Select a date for its best time.' + hint + ' Sky colors show clock hours, not actual daylight.');
+  }
+  function avoidTickOverlap() {
+    const axis = $('axis').clientWidth, half = $('knob').offsetWidth / 2 + 6;
+    const center = Math.min(axis - half, Math.max(half, axis * selected.i / current.slots.length));
+    for (const tick of $('ticks').children) {
+      const distance = Math.abs(parseFloat(tick.style.left) * axis / 100 - center);
+      tick.style.visibility = distance < half + 11 ? 'hidden' : 'visible';
+    }
+  }
+  function update(i) {
+    selected = current.slots[Math.max(0, Math.min(i, current.slots.length-1))];
+    state.instant = selected.instant;
+    const n = current.slots.length;
+    const pos = (selected.i/n*100).toFixed(3) + '%';
+    const width = (Math.min(state.duration/STEP,n-selected.i)/n*100).toFixed(3) + '%';
+    const board = $('panel').querySelector('.board');
+    board.style.setProperty('--pos',pos); board.style.setProperty('--span',width);
+    board.style.setProperty('--knob', 'clamp(var(--safe),' + pos + ',100% - var(--safe))');
+    $('hostTime').value = selected.i;
+    const now = selected.people[0].local;
+    setText('knob', fmt(now.mins));
+    board.style.setProperty('--safe', state.twelve ? '52px' : '39px');
+    avoidTickOverlap();
+    $('axis').setAttribute('aria-valuenow', String(selected.i));
+    $('axis').setAttribute('aria-valuetext', startLabel(current,selected) + ' in ' + host().label +
+      ', ' + selected.count + ' of ' + state.team.length + ' locations available');
+    const warnings = [];
+    if (selected.instant < Math.floor(Date.now()/60000)) warnings.push('This start is in the past.');
+    if (n !== 96) warnings.push('The host day is ' + n/4 + ' hours long because the clock changes.');
+    if (selected.i + state.duration / STEP > n) warnings.push('The meeting continues past the host’s midnight.');
+    selected.people.forEach((who,j) => {
+      const place = state.team[j], a = who.local, b = who.finish;
+      const change = a.offset !== b.offset;
+      const extra = b.date !== a.date ? ' +1' : '';
+      const detail = who.missed ? who.missed + ' min out' : 'In hours';
+      setText('info'+j, offset(a.offset)+' · '+hours(place).replace(/ (am|pm)/g,'\u00a0$1'));
+      const local = $('local'+j);
+      local.title = Clock.label(place, who, state.twelve) + ' · ' + detail;
+      local.innerHTML = `<strong class="${state.twelve?'short':''}">${fmt(a.mins)}<span class="finish"> – ${fmt(b.mins)}${extra}</span></strong>
+        <small>${shortDay(a.date)} · <span class="${who.missed?'miss':'fit'}">${detail}</span></small>`;
+      if (change) warnings.push(place.label + ': the clock changes from ' + offset(a.offset) + ' to ' + offset(b.offset) + ' during this meeting.');
+    });
+    $('warnings').hidden = !warnings.length;
+    setText('warnings', warnings.join(' '));
+    const all = !selected.missed;
+    $('badge').innerHTML = icon(all?'check':'clock');
+    $('badge').classList.toggle('warn', !all);
+    const count = state.team.length;
+    const verdict = all ? (count>1?'Works for everyone':'Within working hours') : selected.count + ' of ' + count + ' in working hours';
+    setText('verdict',verdict);
+    let explain;
+    if (!current.good.length) {
+      explain = selected.i===current.best.i ? 'Closest fit on this date. No start fits all working hours.' :
+        'No shared start on this date. Find best time to minimize overruns.';
+    } else if (!all) {
+      explain = 'Try ' + startLabel(current,current.best) + ' in ' + host().label + ' to fit everyone.';
+    } else {
+      const ranges = Clock.overlaps(current.good);
+      const run = ranges.find(r => r.first.i <= selected.i && selected.i <= r.last.i);
+      const start = startLabel(current, run.first), end = startLabel(current,run.last);
+      explain = start === end ? 'Start at '+start : 'Start between '+start+' and '+end;
+      explain += ' in '+host().label+'.';
+      if (ranges.length>1) explain += ' More windows available.';
+    }
+    setText('explain', explain);
+    $('best').title = 'Jump to ' + startLabel(current,current.best) + ' in ' + host().label;
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => setText('live',verdict+'. '+Clock.summary(state,selected)),180);
+  }
+  function refresh(instant) {
+    current = plan(state.team, state.date, state.duration);
+    if (!current.best) throw new Error('This date does not exist in the selected host time zone.');
+    days = [current];
+    for (let n=1;n<7;n++) {
+      const date = shift(state.date,n);
+      if (date <= MAX_DATE) days.push(plan(state.team,date,state.duration));
+    }
+    selected = current.slots.find(x=>x.instant===instant) || current.best;
+    timeOptions(); buildBoard(); update(selected.i); weekBoard();
+  }
+  function changeDate(d) {
+    if (!validDate(d)) { $('date').value=state.date; return; }
+    state.date = d;
+    refresh();
+  }
+  function jumpToBest() {
+    update(current.best.i);
+    toast((current.good.length?'Best start: ':'Closest start: ') + startLabel(current,current.best) + ' in ' + host().label);
+  }
+  $('length').innerHTML = Array.from({length:12},(_,n)=>option(15+n*15,(n+1)*15+' min')).join('');
+  $('length').onchange = e => { state.duration = Number(e.target.value); refresh(state.instant); };
+  $('hostTime').onchange = e => update(Number(e.target.value));
+  $('h12').onclick = () => { state.twelve = true; refresh(state.instant); };
+  $('h24').onclick = () => { state.twelve = false; refresh(state.instant); };
+  $('date').onchange = e => changeDate(e.target.value);
+  $('date').onblur = () => { if (!validDate($('date').value)) $('date').value = state.date; };
+  $('prev').onclick = () => changeDate(shift(state.date,-1));
+  $('next').onclick = () => changeDate(shift(state.date,1));
+  $('best').onclick = jumpToBest;
+  $('days').onclick = e => { const btn = e.target.closest('[data-date]'); if(btn){ changeDate(btn.dataset.date); $('days').querySelector('button').focus({preventScroll:true}); } };
+  $('axis').onkeydown = e => {
+    const indices = { ArrowLeft:-1, ArrowRight:1, ArrowUp:1, ArrowDown:-1, PageUp:4, PageDown:-4 };
+    if (e.key === 'Home') update(0);
+    else if (e.key === 'End') update(current.slots.length-1);
+    else if (Object.hasOwn(indices,e.key)) update(selected.i + indices[e.key]);
+    else return;
+    e.preventDefault();
+  };
+  let drag;
+  function point(e) {
+    if (!drag || drag.pointer !== e.pointerId) return;
+    const rect = drag.track.getBoundingClientRect();
+    const item = Math.round((e.clientX-rect.left-drag.delta)/rect.width*current.slots.length);
+    if (item!==selected.i) update(item);
+  }
+  $('panel').onpointerdown = e => {
+    const track = e.target.closest('.track,.axis');
+    if (!track || e.button !== 0 || !e.isPrimary) return;
+    const box = track.getBoundingClientRect();
+    const delta = e.target.closest('#knob') ? e.clientX - box.left - selected.i * box.width/current.slots.length : 0;
+    track.setPointerCapture(e.pointerId);
+    drag = { track, pointer:e.pointerId, delta }; point(e);
+  };
+  $('panel').onpointermove = point;
+  $('panel').onpointerup = e => { if (drag && drag.pointer===e.pointerId) {point(e); drag=null;} };
+  $('panel').onpointercancel = $('panel').onlostpointercapture = () => { drag=null; };
+  $('places').onclick = e => { const btn=e.target.closest('[data-city]');if (btn) edit(Number(btn.dataset.city)); };
+  $('add').onclick = () => edit(-1);
+  $('help').onclick = () => $('tips').showModal();
+  $('rename').onclick = () => {
+    $('titleInput').value = state.title; setText('nameError',''); $('nameBox').showModal(); $('titleInput').select();
+  };
+  $('nameForm').onsubmit = e => {
+    e.preventDefault();
+    const val = $('titleInput').value.trim();
+    if (!Clock.textOk(val,80)) return setText('nameError','Enter 1–80 printable characters.');
+    state.title=val; timeOptions(); $('nameBox').close(); $('rename').focus();
+  };
+  const aliases = [
+    ['San Francisco','America/Los_Angeles'], ['Seattle','America/Los_Angeles'], ['San Diego','America/Los_Angeles'],
+    ['Portland','America/Los_Angeles'], ['Las Vegas','America/Los_Angeles'], ['Vancouver','America/Vancouver'],
+    ['Washington DC','America/New_York'], ['Boston','America/New_York'], ['Atlanta','America/New_York'],
+    ['Miami','America/New_York'], ['Philadelphia','America/New_York'], ['Dallas','America/Chicago'],
+    ['Austin','America/Chicago'], ['Houston','America/Chicago'], ['Minneapolis','America/Chicago'],
+    ['Ottawa','America/Toronto'], ['Montréal','America/Toronto'], ['Calgary','America/Edmonton'],
+    ['Rio de Janeiro','America/Sao_Paulo'], ['Manchester','Europe/London'], ['Edinburgh','Europe/London'],
+    ['Munich','Europe/Berlin'], ['Frankfurt','Europe/Berlin'], ['Hamburg','Europe/Berlin'],
+    ['Barcelona','Europe/Madrid'], ['Milan','Europe/Rome'], ['Lyon','Europe/Paris'],
+    ['Kyiv','Europe/Kyiv'], ['Kharkiv','Europe/Kyiv'], ['Lviv','Europe/Kyiv'], ['Odesa','Europe/Kyiv'],
+    ['Mumbai','Asia/Kolkata'], ['Bengaluru','Asia/Kolkata'], ['Bangalore','Asia/Kolkata'],
+    ['New Delhi','Asia/Kolkata'], ['Delhi','Asia/Kolkata'], ['Hyderabad','Asia/Kolkata'],
+    ['Chennai','Asia/Kolkata'], ['Kolkata','Asia/Kolkata'], ['Pune','Asia/Kolkata'],
+    ['Beijing','Asia/Shanghai'], ['Shenzhen','Asia/Shanghai'], ['Osaka','Asia/Tokyo'],
+    ['Cape Town','Africa/Johannesburg'], ['Abu Dhabi','Asia/Dubai'], ['Auckland','Pacific/Auckland'],
+    ['Wellington','Pacific/Auckland'], ['UTC','UTC']
+  ];
+  const zones = typeof Intl.supportedValuesOf==='function' ? Intl.supportedValuesOf('timeZone') :
+    ['Europe/London','America/New_York','Asia/Tokyo','Asia/Singapore','Europe/Paris','Europe/Warsaw',
+      'Europe/Berlin','Asia/Kathmandu','Asia/Kolkata','Australia/Sydney','America/Denver','Africa/Lagos'];
+  // Some engines expose historical IANA links even when they accept the modern spelling.
+  const modern = new Map([['Europe/Kiev','Europe/Kyiv'],['Asia/Calcutta','Asia/Kolkata'],
+    ['Asia/Katmandu','Asia/Kathmandu'],['Asia/Rangoon','Asia/Yangon']]);
+  function preferredZone(zone) {
+    const candidate = modern.get(zone);
+    if (!candidate) return zone;
+    try { Clock.formatFor(candidate); return candidate; } catch { return zone; }
+  }
+  const previewName = zone => (modern.get(zone)||zone).split('/').at(-1).replaceAll('_',' ');
+  const localZone = preferredZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const base = [...aliases,...zones.map(preferredZone).map(z=>[previewName(z),z]),[previewName(localZone),localZone]];
+  const normalize = s => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[_/-]/g,' ');
+  let editing, choices;
+  function cityMenu(filter, firstChoice) {
+    const word = normalize(filter.trim());
+    const matches=choices.map(([name,zone],i)=>({ i, name, zone,
+      rank:normalize(name)===word?0:normalize(name).startsWith(word)?1:2
+    })).filter(x=>!word||normalize(x.name+' '+x.zone).includes(word));
+    if (word) matches.sort((a,b)=>a.rank-b.rank);
+    $('zone').innerHTML = matches.length ? matches.map(x=>option(x.i,x.name+' · '+x.zone+(x.zone===localZone?' · device zone':''))).join('') :
+      option('', 'No match – try a nearby city');
+    $('zone').disabled = !matches.length;
+    if (firstChoice !== undefined) $('zone').value = firstChoice;
+    else if (matches.length) $('city').value=matches[0].name;
+    $('commitCity').disabled = !matches.length;
+  }
+  $('filter').oninput = e => { cityMenu(e.target.value); setText('placeError',''); };
+  $('zone').onchange = () => { if ($('zone').value!=='') $('city').value = choices[+$('zone').value][0]; };
+  function hourHint() {
+    const a=+$('opens').value,b=+$('closes').value;
+    setText('hoursHint',a===b?'Same times: available for a full day from this hour.':
+      a>b?'Overnight: this shift ends the following day.':'Hours use this location’s clock.');
+  }
+  $('opens').onchange=$('closes').onchange=hourHint;
+  function edit(i) {
+    editing=i;
+    const p=i>=0?state.team[i]:{ label:previewName(localZone), zone:localZone, start:540, end:1020, days:[1,2,3,4,5] };
+    choices = [...new Map([...base,[p.label,p.zone]].filter(([,z])=>{
+      try {Clock.formatFor(z);return true;} catch {return false;}
+    }).map(x=>[x.join('|'),x])).values()].sort((a,b)=>a[0].localeCompare(b[0],'en'));
+    setText('placeError',''); setText('editHeading',i>=0?'Edit location':'Add location');
+    $('filter').value='';
+    cityMenu('', choices.findIndex(x=>x[1]===p.zone && x[0]===p.label));
+    $('city').value=p.label;
+    $('opens').innerHTML=$('closes').innerHTML=Array.from({length:96},(_,n)=>option(n*STEP,fmt(n*STEP))).join('');
+    $('opens').value=p.start; $('closes').value=p.end; hourHint();
+    $('weekday').innerHTML = [1,2,3,4,5,6,0].map(d=>`<button type="button" data-day="${d}" title="${week[d]}" aria-pressed="${p.days.includes(d)}">${week[d].slice(0,2)}<span class="sr">${week[d].slice(2)}</span></button>`).join('');
+    $('host').checked=i===0; $('host').disabled=i===0;
+    $('remove').hidden=i<0 || state.team.length===1;
+    $('edit').showModal(); $(i<0?'filter':'city').focus();
+  }
+  $('weekday').onclick = e => {
+    const btn=e.target.closest('[data-day]');
+    if (btn) setPressed(btn,btn.getAttribute('aria-pressed')!=='true');
+  };
+  function replaceTeam(team, index) {
+    try {
+      const date=wall(team[0].zone,state.instant).date;
+      if (!validDate(date)) throw new Error('Change the date before changing the host at this calendar boundary.');
+      state=validate({...state,team,date}); $('edit').close(); refresh(state.instant);
+      if (index<0) $('add').focus({preventScroll:true});
+      else $('places').querySelector('[data-city="'+index+'"]').focus({preventScroll:true});
+    } catch (err) { setText('placeError',err.message); }
+  }
+  $('placeForm').onsubmit = e => {
+    e.preventDefault();
+    if ($('zone').value==='') return setText('placeError','Choose a time zone.');
+    const label=$('city').value.trim();
+    if (!Clock.textOk(label,32)) return setText('placeError','Enter a display name of 1–32 printable characters.');
+    const days=[...$('weekday').querySelectorAll('button[aria-pressed=true]')].map(b=>+b.dataset.day);
+    if (!days.length) return setText('placeError','Choose at least one available day.');
+    const place={label,zone:choices[+$('zone').value][1],days,start:+$('opens').value,end:+$('closes').value};
+    const team=state.team.slice();
+    const index = editing===-1 ? team.length : editing;
+    team[index] = place;
+    if ($('host').checked && index>0) team.unshift(...team.splice(index,1));
+    replaceTeam(team,$('host').checked?0:index);
+  };
+  $('remove').onclick = () => {
+    if (editing<0||state.team.length===1) return;
+    replaceTeam(state.team.filter((_,i)=>i!==editing),-1);
+  };
+  function download(data, name, type) {
+    const url=URL.createObjectURL(new Blob([data],{type}));
+    const a=document.createElement('a'); a.href=url; a.download=name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  $('copy').onclick = async () => {
+    const text=Clock.summary(state,selected);
+    try { await navigator.clipboard.writeText(text); toast('Meeting times copied'); }
+    catch { $('textOutput').value=text; $('manual').showModal(); $('textOutput').select(); }
+  };
+  $('save').onclick = () => {
+    const uid=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    download(Clock.ics(state,selected,Date.now(),uid),'Dawnrail-'+state.date+'.ics','text/calendar;charset=utf-8');
+    toast('Calendar file prepared. No invitations sent.');
+  };
+  $('files').onclick = () => {setText('fileError','');$('planBox').showModal();};
+  $('savePlan').onclick = () => {
+    download(JSON.stringify(state,null,2)+'\n','Dawnrail-'+state.date+'.json','application/json');
+    $('planBox').close(); toast('Plan file prepared');
+  };
+  $('loadPlan').onclick = () => $('file').click();
+  $('file').onchange = async e => {
+    const file=e.target.files[0]; e.target.value=''; if (!file) return;
+    try {
+      if (file.size>32768) throw new Error('Choose a Dawnrail JSON plan smaller than 32 KB.');
+      const next=validate(JSON.parse(await file.text()));
+      state=next; $('planBox').close(); refresh(state.instant); toast('Plan loaded');
+    } catch (err) { setText('fileError',err instanceof SyntaxError ? 'This file is not valid JSON.' : err.message); }
+  };
+  $('demo').onclick = () => {
+    if (confirm('Replace this plan with the example? Unsaved changes will be lost.')) {
+      state=initial(); $('planBox').close(); refresh(); toast('Example restored');
+    }
+  };
+  refresh();
+  new ResizeObserver(avoidTickOverlap).observe($('axis'));
+})();
+</script>
+</body>
+</html>

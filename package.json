@@ -1,0 +1,13 @@
+{
+  "name": "dawnrail",
+  "version": "1.0.0",
+  "description": "An offline time zone meeting planner in one HTML file.",
+  "private": true,
+  "scripts": {
+    "build": "node tools/build.js",
+    "test": "node tools/build.js --check && node --test tests/clock.test.js",
+    "test:browser": "node tests/browser.js"
+  },
+  "engines": { "node": ">=20" }
+}
+

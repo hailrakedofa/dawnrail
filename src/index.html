@@ -67,6 +67,16 @@
         <button id="save" class="primary"><span data-icon="calendar"></span>Save .ics</button>
       </div>
     </div>
+    <details class="shared" id="sharedStarts">
+      <summary><span class="shared-title">Shared start times</span><span id="sharedCount"></span></summary>
+      <div class="shared-body">
+        <p id="sharedNote"></p>
+        <div class="shared-control" id="sharedControl">
+          <label id="sharedLabel" for="sharedTime"></label>
+          <select id="sharedTime" aria-describedby="sharedNote"></select>
+        </div>
+      </div>
+    </details>
     <div id="warnings" hidden></div>
   </section>
   <p id="live" role="status" aria-atomic="true" class="sr"></p>
@@ -123,7 +133,7 @@
   <div class="dialogtitle"><h2 id="tipsHeading">Using Dawnrail</h2><button data-close aria-label="Close guide"></button></div>
   <h3>Start with your team</h3><p>Click a location to edit its name, time zone and available days. The first row is the host. Changing hosts keeps the same instant. A shift ending after midnight belongs to its starting day; identical times mean 24 hours.</p>
   <h3>Read the rails</h3><p>Each skyline is one local clock. Mint bars show working hours; orange marks the meeting. Colors are illustrative, not solar data. Drag any skyline or focus the ruler and use the arrow keys. Page Up and Down jump one hour.</p>
-  <h3>Find a fit</h3><p>Starts are 15 minutes apart. Best time minimizes total minutes outside working hours, then the largest individual overrun. Ties favor space from shift edges (up to two hours), then earlier starts. Overlap ignores holidays, bookings and whether a time has passed.</p>
+  <h3>Find a fit</h3><p>Starts are 15 minutes apart. Open Shared start times to pick any start that fits the whole meeting. Best time minimizes total minutes outside working hours, then the largest individual overrun. Ties favor space from shift edges (up to two hours), then earlier starts. Overlap ignores holidays, bookings and whether a time has passed.</p>
   <h3>Share the result</h3><p>Copy the local times or save a one-off .ics event in UTC. No invites are sent. The calendar file includes the meeting title and location labels. Your browser supplies time zone rules. Verify distant dates if a region changes its clocks.</p>
   <button data-close class="primary">Got it</button>
 </dialog>

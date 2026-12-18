@@ -36,7 +36,7 @@
       team:[site('London','Europe/London',480,1080),site('New York','America/New_York',540,1020),site('Mumbai','Asia/Kolkata',660,1290)]
     };
   };
-  let state = initial(), current, selected, days, toastTimer, liveTimer;
+  let state = initial(), current, selected, sharedRuns, days, toastTimer, liveTimer;
   const toast = msg => {
     clearTimeout(toastTimer); $('toast').textContent = msg; $('toast').hidden = false;
     toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3400);
@@ -64,6 +64,22 @@
     $('rename').setAttribute('aria-label', state.title + ' – change meeting title');
     $('rename').title = 'Change meeting title';
     setPressed($('h12'), state.twelve); setPressed($('h24'), !state.twelve);
+  }
+  function sharedOptions() {
+    const count = current.good.length;
+    setText('sharedCount', !count ? 'No shared starts' : count + (count === 1 ? ' start' : ' starts') +
+      (sharedRuns.length > 1 ? ' in ' + sharedRuns.length + ' windows' : ''));
+    setText('sharedNote', count ? 'Each start fits the full ' + state.duration + '-minute meeting in every location’s working hours.' :
+      'No start fits the full ' + state.duration + '-minute meeting on this date. Try another date or a shorter duration.');
+    setText('sharedLabel', 'Choose a start in ' + host().label);
+    $('sharedControl').hidden = !count;
+    $('sharedTime').innerHTML = '<option value="" disabled>Select a shared start</option>' +
+      sharedRuns.map(({first,last}) => {
+        const label = first.i === last.i ? startLabel(current,first) :
+          startLabel(current,first) + ' – ' + startLabel(current,last);
+        const options = current.slots.slice(first.i,last.i+1).map(s => option(s.i,startLabel(current,s))).join('');
+        return '<optgroup label="' + html(label) + '">' + options + '</optgroup>';
+      }).join('');
   }
   function buildBoard() {
     const n = current.slots.length;
@@ -106,12 +122,15 @@
     setText('weekNote','Select a date for its best time.' + hint + ' Sky colors show clock hours, not actual daylight.');
   }
   function avoidTickOverlap() {
-    const axis = $('axis').clientWidth, half = $('knob').offsetWidth / 2 + 6;
-    const center = Math.min(axis - half, Math.max(half, axis * selected.i / current.slots.length));
-    for (const tick of $('ticks').children) {
-      const distance = Math.abs(parseFloat(tick.style.left) * axis / 100 - center);
-      tick.style.visibility = distance < half + 11 ? 'hidden' : 'visible';
-    }
+    // Use the rendered center: the CSS clamp, fonts and breakpoints can move it.
+    const knob = $('knob').getBoundingClientRect();
+    const ticks = [...$('ticks').children];
+    const spans = ticks.map(tick => tick.getBoundingClientRect());
+    const gap = 8;
+    ticks.forEach((tick,i) => {
+      const span = spans[i];
+      tick.style.visibility = span.left < knob.right + gap && span.right > knob.left - gap ? 'hidden' : 'visible';
+    });
   }
   function update(i) {
     selected = current.slots[Math.max(0, Math.min(i, current.slots.length-1))];
@@ -123,6 +142,7 @@
     board.style.setProperty('--pos',pos); board.style.setProperty('--span',width);
     board.style.setProperty('--knob', 'clamp(var(--safe),' + pos + ',100% - var(--safe))');
     $('hostTime').value = selected.i;
+    $('sharedTime').value = selected.missed ? '' : String(selected.i);
     const now = selected.people[0].local;
     setText('knob', fmt(now.mins));
     board.style.setProperty('--safe', state.twelve ? '52px' : '39px');
@@ -161,12 +181,11 @@
     } else if (!all) {
       explain = 'Try ' + startLabel(current,current.best) + ' in ' + host().label + ' to fit everyone.';
     } else {
-      const ranges = Clock.overlaps(current.good);
-      const run = ranges.find(r => r.first.i <= selected.i && selected.i <= r.last.i);
+      const run = sharedRuns.find(r => r.first.i <= selected.i && selected.i <= r.last.i);
       const start = startLabel(current, run.first), end = startLabel(current,run.last);
       explain = start === end ? 'Start at '+start : 'Start between '+start+' and '+end;
       explain += ' in '+host().label+'.';
-      if (ranges.length>1) explain += ' More windows available.';
+      if (sharedRuns.length>1) explain += ' See Shared start times for other windows.';
     }
     setText('explain', explain);
     $('best').title = 'Jump to ' + startLabel(current,current.best) + ' in ' + host().label;
@@ -182,7 +201,8 @@
       if (date <= MAX_DATE) days.push(plan(state.team,date,state.duration));
     }
     selected = current.slots.find(x=>x.instant===instant) || current.best;
-    timeOptions(); buildBoard(); update(selected.i); weekBoard();
+    sharedRuns = Clock.overlaps(current.good);
+    timeOptions(); sharedOptions(); buildBoard(); update(selected.i); weekBoard();
   }
   function changeDate(d) {
     if (!validDate(d)) { $('date').value=state.date; return; }
@@ -196,6 +216,11 @@
   $('length').innerHTML = Array.from({length:12},(_,n)=>option(15+n*15,(n+1)*15+' min')).join('');
   $('length').onchange = e => { state.duration = Number(e.target.value); refresh(state.instant); };
   $('hostTime').onchange = e => update(Number(e.target.value));
+  $('sharedTime').onchange = e => {
+    if (e.target.value === '') return;
+    const index = Number(e.target.value);
+    if (current.slots[index]?.missed === 0) update(index);
+  };
   $('h12').onclick = () => { state.twelve = true; refresh(state.instant); };
   $('h24').onclick = () => { state.twelve = false; refresh(state.instant); };
   $('date').onchange = e => changeDate(e.target.value);
@@ -380,5 +405,7 @@
     }
   };
   refresh();
-  new ResizeObserver(avoidTickOverlap).observe($('axis'));
+  const rulerResize = new ResizeObserver(avoidTickOverlap);
+  rulerResize.observe($('axis')); rulerResize.observe($('knob'));
+  window.addEventListener('resize', avoidTickOverlap);
 })();

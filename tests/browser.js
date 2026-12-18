@@ -57,10 +57,11 @@ function includes(s,part) { ok(s.includes(part),'Expected "'+part+'" in "'+s+'"'
     async function checkLayout(w,page=p) {
       await page.setViewportSize({width:w,height:w<560?740:1030});
       const measurements=await page.evaluate(async()=>{
-        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        // Allow the ruler’s ResizeObserver and its resulting paint to settle before measuring.
+        for (let frame=0;frame<4;frame++) await new Promise(resolve=>requestAnimationFrame(resolve));
         const overflow=document.documentElement.scrollWidth-window.innerWidth;
         const modal=document.querySelector('dialog[open]');
-        const bad=Array.from(document.querySelectorAll('h1,.local,.city,.actions,.intro,.ruler,.decision,header,.tools,.place,.day,.weekhead')).filter(e=>e.scrollWidth-e.clientWidth>2 && e.clientWidth);
+        const bad=Array.from(document.querySelectorAll('h1,.local,.city,.actions,.intro,.ruler,.decision,header,.tools,.place,.day,.weekhead,.shared,.shared-control')).filter(e=>e.scrollWidth-e.clientWidth>2 && e.clientWidth);
         const knob=document.getElementById('knob').getBoundingClientRect();
         const ticks=[...document.querySelectorAll('#ticks span')].filter(x=>getComputedStyle(x).visibility==='visible')
           .map(x=>x.getBoundingClientRect()).filter(b=>b.left<knob.right && b.right>knob.left);
@@ -96,6 +97,31 @@ function includes(s,part) { ok(s.includes(part),'Expected "'+part+'" in "'+s+'"'
     includes(await read('#local2'),'20:00');
     eq(await visible('#warnings'),false);
     await screen('opening');
+    eq(await at('#sharedStarts').getAttribute('open'),null);
+    eq(await read('#sharedCount'),'6 starts');
+    await at('#sharedStarts summary').focus(); await key('Enter');
+    ok(await visible('#sharedTime'));
+    eq(await at('#sharedTime optgroup').getAttribute('label'),'14:00 – 15:15');
+    eq(await at('#sharedTime optgroup option').allTextContents(),['14:00','14:15','14:30','14:45','15:00','15:15']);
+    eq(await value('#sharedTime'),await value('#hostTime'));
+    await pick('#sharedTime',61);
+    eq(await read('#knob'),'15:15'); includes(await read('#local2'),'20:45 – 21:30');
+    includes(await file('#save','.ics'),'DTSTART:20261218T151500Z');
+    await pick('#hostTime',62); eq(await value('#sharedTime'),'');
+    await pick('#length',120);
+    eq(await read('#sharedCount'),'1 start');
+    eq(await at('#sharedTime optgroup option').allTextContents(),['14:00']);
+    await pick('#sharedTime',56);
+    eq(await read('#knob'),'14:00'); eq(await read('#verdict'),'Works for everyone');
+    await pick('#length',180); eq(await visible('#sharedTime'),false);
+    includes(await read('#sharedNote'),'180-minute meeting');
+    await screen('no shared starts');
+    await pick('#length',45); eq(await at('#sharedTime optgroup option').count(),6);
+    await click('#best'); eq(await value('#sharedTime'),'58');
+    await screen('shared starts');
+    for (const w of [320,375,526,768,1280]) await checkLayout(w);
+    if(process.env.CAPTURE_SHARED) await p.screenshot({path:process.env.CAPTURE_SHARED,type:'jpeg',quality:93,fullPage:true});
+    await click('#sharedStarts summary');
     if(process.env.CAPTURE) await p.screenshot({path:process.env.CAPTURE,type:'jpeg',quality:93,fullPage:true});
     for (const w of widths) await checkLayout(w);
     const box=await at('.track').first().boundingBox();
@@ -214,6 +240,35 @@ function includes(s,part) { ok(s.includes(part),'Expected "'+part+'" in "'+s+'"'
     await click('#files'); p.once('dialog',d=>d.accept()); await click('#demo');
     eq(await read('#eventTitle'),'Team handoff'); eq(await at('.place').count(),3);
     await click('#help'); await screen('guide'); await key('Escape');
+    const everyDay=[0,1,2,3,4,5,6];
+    const city=(label,zone,start,end)=>({label,zone,start,end,days:everyDay});
+    async function enterPlan(day,team,duration=30,twelve=false) {
+      const utc=Date.parse(day+'T00:00:00Z')/60000;
+      await click('#files');
+      await load(JSON.stringify({version:1,title:'Shared start fixture',date:day,team,duration,twelve,instant:utc}));
+      await at('#planBox').waitFor({state:'hidden'});
+    }
+    await enterPlan('2026-12-18',[city('UTC','UTC',0,0),city('Night shift','UTC',1320,120)]);
+    await click('#sharedStarts summary');
+    eq(await read('#sharedCount'),'15 starts in 2 windows');
+    eq(await at('#sharedTime optgroup').evaluateAll(groups=>groups.map(g=>g.label)),['00:00 – 01:30','22:00 – 23:45']);
+    await pick('#sharedTime',95); eq(await read('#knob'),'23:45');
+    includes(await read('#local1'),'In hours'); includes(await read('#warnings'),'midnight');
+    await enterPlan('2026-10-25',[city('London','Europe/London',0,0)],45);
+    eq(await at('#sharedTime optgroup').count(),2); eq(await at('#sharedTime optgroup option').count(),100);
+    const firstFold=at('#sharedTime option').filter({hasText:/^01:30 UTC\+1$/});
+    const secondFold=at('#sharedTime option').filter({hasText:/^01:30 UTC$/});
+    await pick('#sharedTime',await firstFold.getAttribute('value'));
+    includes(await file('#save','.ics'),'DTSTART:20261025T003000Z');
+    await pick('#sharedTime',await secondFold.getAttribute('value'));
+    includes(await file('#save','.ics'),'DTSTART:20261025T013000Z');
+    await click('#h12'); eq(await at('#sharedTime option:checked').textContent(),'1:30 am UTC');
+    await screen('shared starts on repeated clock hour');
+    await enterPlan('2026-03-29',[city('London','Europe/London',0,0)],45);
+    eq(await at('#sharedTime optgroup option').count(),92);
+    eq((await at('#sharedTime optgroup option').allTextContents()).some(s=>/^01:/.test(s)),false);
+    await click('#sharedStarts summary');
+    await click('#files'); await load(saved); await at('#planBox').waitFor({state:'hidden'});
     eq(await visible('#tips'),false);
     for(let n=0;n<2;n++) { await click('[data-city="0"]'); await click('#remove'); }
     eq(await at('.place').count(),1); await click('[data-city="0"]'); eq(await visible('#remove'),false);
@@ -225,6 +280,12 @@ function includes(s,part) { ok(s.includes(part),'Expected "'+part+'" in "'+s+'"'
     eq(await touch.locator('#knob').innerText(),'06:00');
     await touch.locator('#best').tap();
     eq(await touch.locator('#knob').innerText(),'14:30');
+    await touch.locator('#sharedStarts summary').tap();
+    ok(await touch.locator('#sharedTime').isVisible());
+    await touch.locator('#sharedTime').selectOption('61');
+    eq(await touch.locator('#knob').innerText(),'15:15');
+    await checkLayout(320,touch);
+    await screen('mobile shared starts',touch);
     await touch.locator('#add').tap(); await screen('mobile editor',touch); await checkLayout(320,touch);
     eq(requests,[],'No HTTP requests'); eq(errors,[],'No page or console errors');
     console.log('Chromium',browser.version(),'·',checks,'checks, including',layouts,'layouts and',screens,'axe screens; 0 HTTP requests.');

@@ -42,12 +42,12 @@ node tests/browser.js "/path/to/Dawnrail.html"
 
 Set `CHROME` to use an existing Chromium executable. Set `AXE_PATH` for a standalone copy of `axe.min.js`. With `CAPTURE=docs/dawnrail.jpg` the test also captures the opening screen at a fixed example date.
 
-The browser contexts are offline and record HTTP(S) requests, page errors and console errors. The suite clicks, drags, uses the keyboard, simulates touch, changes host and working hours, loads good and malformed plans, downloads and reads a JSON plan and an ICS file, and exercises success and refusal paths with a **stubbed clipboard**. It checks for horizontal clipping and runs automated axe rules on selected screens.
+The browser contexts are offline and record HTTP(S) requests, page errors and console errors. The suite clicks, drags, uses the keyboard, simulates touch, changes host and working hours, loads good and malformed plans, downloads and reads a JSON plan and an ICS file, and exercises success and refusal paths with a **stubbed clipboard**. It checks for horizontal clipping and runs automated axe rules on selected screens. Shared-start cases cover six, one and zero fits, separate overnight windows, exact UTC downloads for both occurrences of a repeated clock time, and the skipped spring hour. The picker is also exercised by keyboard and in the emulated touch layout.
 
 ### Reference run
 
 - Node 24.24: 23 scheduling and export tests passed.
 - Python 3.12: 19,584 time zone comparisons passed.
-- Linux Chromium 158, Playwright 1.62.1, axe-core 4.14.1: 165 checks passed, including 54 layout checks and 11 automated accessibility scans; no HTTP(S) requests.
+- Linux Chromium 158, Playwright 1.62.1, axe-core 4.14.1: 210 checks passed, including 60 layout checks and 15 automated accessibility scans; no HTTP(S) requests.
 
 No physical mobile devices, Safari, Firefox, native clipboard, screen reader or calendar-provider import were tested. Automated accessibility checks are not a certification. For a manual calendar check, import a sample into a test calendar and verify start, end and date in a second time zone. No invitations should be sent by Dawnrail.

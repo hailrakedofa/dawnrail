@@ -24,7 +24,7 @@ button {
 button:disabled {opacity:.55;cursor:not-allowed}
 button svg {width:18px;height:18px;flex:none;display:block}
 button span[data-icon] {display:inline-flex}
-button:focus-visible, [tabindex]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .picker:focus-within {
+button:focus-visible, summary:focus-visible, [tabindex]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, .picker:focus-within {
   outline:3px solid #027b9a; outline-offset:3px;
 }
 .board :focus-visible {outline-color:#ffcb8a}
@@ -149,6 +149,15 @@ h2 {font-weight:600;font-size:20px;line-height:1.26;letter-spacing:-.035em}
 .primary {background:var(--green);color:#fff;border-color:var(--green)}
 .primary:hover {background:#0e483c}
 .secondary {background:transparent;border-color:#cbd4cc}
+.shared {border-top:1px solid var(--edge);padding:0 clamp(14px,4vw,28px)}
+.shared summary {cursor:pointer;padding:13px 0;min-height:46px;overflow-wrap:anywhere}
+.shared-title {font-weight:650;margin-inline:4px 10px}
+#sharedCount,.shared-body p {color:var(--muted);font-size:13px}
+.shared summary::marker {color:var(--green)}
+.shared-body {display:grid;gap:10px;padding:0 0 16px}
+.shared-control {display:grid;gap:4px;justify-items:start;min-width:0}
+.shared-control label {font-weight:600;overflow-wrap:anywhere}
+#sharedTime {width:min(100%,320px);min-width:0;min-height:42px;background:#fffefa;border:1px solid #7b8d83;border-radius:8px;padding:5px 9px}
 #warnings {padding:13px 28px;border-top:1px solid #eadfcc;color:#81420c;background:#fff7e8;font-size:14px;border-radius:0 0 22px 22px}
 .week {padding-top:29px}
 .weekhead {gap:15px;justify-content:space-between;margin-bottom:15px}

@@ -24,6 +24,7 @@ Six quarter-hour starts work, from 14:00 through 15:15 London time. The suggeste
 
 - **Read the rails.** Mint bars are working hours, orange is the full call. A date and an overrun count accompany each clock. The sky is a picture of local clock time, not a daylight forecast.
 - **Make it yours.** Pick 1–8 locations and 15–180 minutes. The host sets the date and time controls; switching hosts keeps the selected instant. Search a city or IANA time zone. A custom display name does not change the time zone.
+- **Choose another start.** Open **Shared start times** below the timeline to choose any 15-minute start that fits the full meeting. Separate windows are grouped and repeated clock times show their UTC offsets. For the default example, choose 15:15 to move everyone’s clocks and exports to that start without checking the rails by hand.
 - **Compare the week.** Each day shows its best start or **No overlap**. A clock icon flags a change in UTC offset at the suggested time compared with the first day. Choose a day to jump to it.
 - **Work across midnight.** Select the weekdays on which each shift starts. For 22:00–02:00 on Friday, Saturday at 01:00 is included. Matching start and end mean a full local day from that hour.
 - **Use the keyboard.** Focus the ruler. Arrows move 15 minutes, Page Up/Down one elapsed hour, Home/End to the first/last start. The host-time menu is an alternative to dragging.
